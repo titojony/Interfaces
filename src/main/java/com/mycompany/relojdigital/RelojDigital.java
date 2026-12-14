@@ -18,6 +18,7 @@ public class RelojDigital extends javax.swing.JFrame {
 
     private java.util.ArrayList<java.util.Date> alarmas = new java.util.ArrayList<>();
     private javax.swing.Timer temporizadorAlarmas;
+    
 
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(RelojDigital.class.getName());
 
@@ -387,25 +388,21 @@ public class RelojDigital extends javax.swing.JFrame {
 
     private void jButtonAnadirActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButtonAnadirActionPerformed
         // TODO add your handling code here:
-        java.util.Calendar calendario = java.util.Calendar.getInstance();
-        java.util.Date fecha = (java.util.Date) jSpinnerFecha.getValue();
-        calendario.setTime(fecha);
-        calendario.set(java.util.Calendar.HOUR_OF_DAY,(int) jSpinnerHora.getValue());
-        calendario.set(java.util.Calendar.MINUTE,(int) jSpinnerMinutos.getValue());
-        calendario.set(java.util.Calendar.SECOND, 0);
-        calendario.set(java.util.Calendar.MILLISECOND, 0);
-        java.util.Date alarma = calendario.getTime();
-        alarmas.add(alarma);
-        java.util.Collections.sort(alarmas);
-        javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) jTableAlarmas.getModel();
-        modelo.setRowCount(0);
-        java.text.SimpleDateFormat formatoFecha = new java.text.SimpleDateFormat("dd/MM/yyyy");
-        java.text.SimpleDateFormat formatoHora = new java.text.SimpleDateFormat("HH:mm");
-        for (int i = 0; i < alarmas.size(); i++) {
-            java.util.Date fechaAlarma = alarmas.get(i);
-            modelo.addRow(new Object[]{
-                formatoFecha.format(fechaAlarma), formatoHora.format(fechaAlarma),"Activada"});
-        }
+        int hora = (int) jSpinnerHora.getValue();
+    int minuto = (int) jSpinnerMinutos.getValue();
+
+    java.util.Date fechaSeleccionada = (java.util.Date) jSpinnerFecha.getValue();
+    java.time.LocalDate fechaLocal = fechaSeleccionada.toInstant()
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate();
+    String textoFecha = fechaLocal.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+    listaAlarmas.add(new AlarmaItem(hora, minuto, textoFecha, true));
+    listaAlarmas.sort(java.util.Comparator
+            .comparingInt((AlarmaItem a) -> a.hora)
+            .thenComparingInt(a -> a.minuto));
+
+    refrescarTablaAlarmas();
     }//GEN-LAST:event_jButtonAnadirActionPerformed
 
     private void jButtonEliminarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButtonEliminarActionPerformed
@@ -430,12 +427,21 @@ public class RelojDigital extends javax.swing.JFrame {
 
     if (opcion == javax.swing.JOptionPane.YES_OPTION) {
         int filaModelo = jTableAlarmas.convertRowIndexToModel(filaVista);
-        if (filaModelo >= 0 && filaModelo < listaAlarmas.size()) {
-            listaAlarmas.remove(filaModelo);
+        int offsetEjemplo = FILAS_EJEMPLO_PROFESOR.length;
+        int indiceAlarma = filaModelo - offsetEjemplo;
+
+        if (indiceAlarma < 0) {
+            javax.swing.JOptionPane.showMessageDialog(
+                    this,
+                    "Las filas de ejemplo iniciales no se pueden eliminar.",
+                    "Fila de ejemplo",
+                    javax.swing.JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
         }
-        javax.swing.table.DefaultTableModel modelo =
-                (javax.swing.table.DefaultTableModel) jTableAlarmas.getModel();
-        modelo.removeRow(filaModelo);
+
+        listaAlarmas.remove(indiceAlarma);
+        refrescarTablaAlarmas();
     }
     }//GEN-LAST:event_jButtonEliminarActionPerformed
 
@@ -452,15 +458,23 @@ public class RelojDigital extends javax.swing.JFrame {
         return;
     }
 
-    int filaModelo = jTableAlarmas.convertRowIndexToModel(filaVista);
-    if (filaModelo >= 0 && filaModelo < listaAlarmas.size()) {
-        listaAlarmas.get(filaModelo).activa = true;
-    }
+   int filaModelo = jTableAlarmas.convertRowIndexToModel(filaVista);
+        int offsetEjemplo = FILAS_EJEMPLO_PROFESOR.length;
+        int indiceAlarma = filaModelo - offsetEjemplo;
 
-    javax.swing.table.DefaultTableModel modelo =
-            (javax.swing.table.DefaultTableModel) jTableAlarmas.getModel();
-    modelo.setValueAt("Activada", filaModelo, 2);
-    jTableAlarmas.setRowSelectionInterval(filaVista, filaVista);
+        if (indiceAlarma < 0) {
+            javax.swing.JOptionPane.showMessageDialog(
+                    this,
+                    "Las filas de ejemplo iniciales no tienen alarma asociada.",
+                    "Fila de ejemplo",
+                    javax.swing.JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        listaAlarmas.get(indiceAlarma).activa = true;
+        refrescarTablaAlarmas();
+        jTableAlarmas.setRowSelectionInterval(filaVista, filaVista);
     }//GEN-LAST:event_jButtonActivarActionPerformed
 
     private void jButtonDesactivarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButtonDesactivarActionPerformed
@@ -477,11 +491,22 @@ public class RelojDigital extends javax.swing.JFrame {
     }
 
     int filaModelo = jTableAlarmas.convertRowIndexToModel(filaVista);
-    javax.swing.table.DefaultTableModel modelo =
-            (javax.swing.table.DefaultTableModel) jTableAlarmas.getModel();
+        int offsetEjemplo = FILAS_EJEMPLO_PROFESOR.length;
+        int indiceAlarma = filaModelo - offsetEjemplo;
 
-    modelo.setValueAt("Desactivada", filaModelo, 2);
-    jTableAlarmas.setRowSelectionInterval(filaVista, filaVista);
+        if (indiceAlarma < 0) {
+            javax.swing.JOptionPane.showMessageDialog(
+                    this,
+                    "Las filas de ejemplo iniciales no tienen alarma asociada.",
+                    "Fila de ejemplo",
+                    javax.swing.JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        listaAlarmas.get(indiceAlarma).activa = false;
+        refrescarTablaAlarmas();
+        jTableAlarmas.setRowSelectionInterval(filaVista, filaVista);
     }//GEN-LAST:event_jButtonDesactivarActionPerformed
 
     /**
@@ -572,6 +597,34 @@ public class RelojDigital extends javax.swing.JFrame {
 }
 
 private final java.util.List<AlarmaItem> listaAlarmas = new java.util.ArrayList<>();
+
+
+
+private static final Object[][] FILAS_EJEMPLO_PROFESOR = {
+    {"08:30", "LUNES", "ACTIVADA"},
+    {"10:30", "MARTES", "DESACTIVADA"},
+    {"14:00", "MIERCOLES", "ACTIVADA"}
+};
+
+private void refrescarTablaAlarmas() {
+    javax.swing.table.DefaultTableModel modelo =
+            (javax.swing.table.DefaultTableModel) jTableAlarmas.getModel();
+    modelo.setRowCount(0);
+
+    // 1. Filas de ejemplo pedidas por el profesor
+    for (Object[] filaEjemplo : FILAS_EJEMPLO_PROFESOR) {
+        modelo.addRow(filaEjemplo);
+    }
+
+    // 2. Alarmas reales guardadas en listaAlarmas
+    for (AlarmaItem alarma : listaAlarmas) {
+        modelo.addRow(new Object[]{
+            alarma.getHoraFormateada(),
+            alarma.dia,
+            alarma.activa ? "Activada" : "Desactivada"
+        });
+    }
+}
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.ButtonGroup buttonGroup1;
     private javax.swing.JButton jButtonActivar;
